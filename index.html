@@ -206,7 +206,8 @@
 
   .cal-grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
   }
   .cal-dow {
     text-align: center;
@@ -215,8 +216,10 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
-    padding: 8px 0;
+    padding: 8px 2px;
     border-bottom: 1px solid var(--border);
+    min-width: 0;
+    overflow: hidden;
   }
   .cal-cell {
     min-height: 70px;
@@ -226,6 +229,8 @@
     cursor: pointer;
     transition: background 0.1s;
     position: relative;
+    min-width: 0;
+    overflow: hidden;
   }
   .cal-cell:nth-child(7n) { border-right: none; }
   .cal-cell:hover { background: var(--bg); }
@@ -253,6 +258,31 @@
     max-width: 100%;
   }
   .cal-more { font-size: 10px; color: var(--muted); padding-left: 4px; }
+
+  /* TODAY / THIS WEEK */
+  .today-clear {
+    background: #F0FDF4; border: 1px solid #BBF7D0;
+    border-radius: var(--radius); padding: 14px 18px;
+    font-size: 14px; color: #16A34A; font-weight: 600;
+  }
+  .week-group { margin-bottom: 16px; }
+  .week-group-label {
+    font-size: 11px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+    padding: 0 2px; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .week-group-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+  .week-group-label.is-today { color: var(--text); }
+
+  /* MAP LINK */
+  .map-link {
+    color: inherit; text-decoration: underline;
+    text-decoration-style: dotted; text-underline-offset: 2px;
+  }
+  .map-link:hover { opacity: 0.75; }
 
   /* EMPTY STATE */
   .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
@@ -338,10 +368,16 @@
 
 <div class="main">
 
+  <!-- TODAY -->
+  <div>
+    <div class="section-title" id="today-label">Today</div>
+    <div id="today-section"></div>
+  </div>
+
   <!-- THIS WEEK -->
   <div>
-    <div class="section-title">This Week</div>
-    <div class="week-strip" id="week-strip"></div>
+    <div class="section-title">Rest of This Week</div>
+    <div id="thisweek-section"></div>
   </div>
 
   <!-- CALENDAR -->
@@ -359,9 +395,9 @@
     </div>
   </div>
 
-  <!-- UPCOMING EVENTS -->
+  <!-- UPCOMING — beyond this week -->
   <div>
-    <div class="section-title">Upcoming Events</div>
+    <div class="section-title">Coming Up</div>
     <div class="events-list" id="events-list"></div>
   </div>
 
@@ -499,7 +535,16 @@ function eventTypeIcon(type) {
 
 function getFilteredEvents() {
   return EVENTS.filter(e => activeKid === 'all' || e.kid === activeKid)
-    .sort((a,b) => a.date.localeCompare(b.date));
+    .sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
+// ============================================================
+// MAP LINK HELPER
+// ============================================================
+function mapLink(loc) {
+  if (!loc || loc === 'TBD' || loc === '') return loc || '—';
+  const url = 'https://maps.google.com/?q=' + encodeURIComponent(loc);
+  return `<a href="${url}" target="_blank" rel="noopener" class="map-link">${loc}</a>`;
 }
 
 // ============================================================
@@ -509,38 +554,94 @@ function renderHeader() {
   const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
   document.getElementById('header-date').textContent = today.toLocaleDateString('en-US', opts);
   document.getElementById('today-badge').textContent = MONTHS_SHORT[today.getMonth()] + ' ' + today.getDate();
+  const labelOpts = { weekday:'long', month:'long', day:'numeric' };
+  document.getElementById('today-label').textContent = 'Today — ' + today.toLocaleDateString('en-US', labelOpts);
 }
 
 // ============================================================
-// WEEK STRIP
+// SHARED EVENT CARD BUILDER
 // ============================================================
-function renderWeekStrip() {
-  const strip = document.getElementById('week-strip');
-  strip.innerHTML = '';
-  const start = new Date(today);
-  start.setDate(today.getDate() - today.getDay()); // Sunday of this week
+function buildEventCard(ev, showDate) {
+  const d = parseDate(ev.date);
+  const color = kidColor(ev.kid);
+  const notesHTML = ev.notes ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);font-style:italic">${ev.notes}</div>` : '';
+  const logisticsHTML = (ev.dropoff || ev.pickup) ? `
+    <div class="event-logistics">
+      ${ev.dropoff ? `<div class="logistics-row"><span class="logistics-label">🚗 Drop-off</span><span class="logistics-name">${ev.dropoff}</span></div>` : ''}
+      ${ev.pickup  ? `<div class="logistics-row"><span class="logistics-label">🏠 Pick-up</span><span class="logistics-name">${ev.pickup}</span></div>`  : ''}
+    </div>` : '';
+  const card = document.createElement('div');
+  card.className = 'event-card';
+  card.setAttribute('data-kid', ev.kid);
+  card.setAttribute('data-date', ev.date);
+  card.onclick = () => openModal(ev);
+  card.innerHTML = `
+    ${showDate ? `<div class="event-date-block">
+      <div class="event-date-month">${MONTHS_SHORT[d.getMonth()]}</div>
+      <div class="event-date-day" style="color:${color}">${d.getDate()}</div>
+      <div class="event-date-dow">${DAYS[d.getDay()]}</div>
+    </div>` : ''}
+    <div class="event-bar" style="background:${color}"></div>
+    <div class="event-body">
+      <div class="event-title"><span style="font-weight:800;color:${color}">${ev.kid}</span> — ${ev.title}</div>
+      <div class="event-meta">
+        <span>${eventTypeIcon(ev.type)} ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</span>
+        ${ev.location ? `<span>📍 ${mapLink(ev.location)}</span>` : ''}
+      </div>
+      ${logisticsHTML}${notesHTML}
+    </div>`;
+  return card;
+}
 
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const dateStr = d.toISOString().slice(0,10);
-    const isToday = dateStr === today.toISOString().slice(0,10);
-
-    const dayEvents = EVENTS.filter(e => e.date === dateStr && (activeKid === 'all' || e.kid === activeKid));
-
-    const dots = [...new Set(dayEvents.map(e => e.kid))].map(kid =>
-      `<div class="week-dot" style="background:${kidColor(kid)}"></div>`
-    ).join('');
-
-    const div = document.createElement('div');
-    div.className = 'week-day' + (isToday ? ' today' : '');
-    div.innerHTML = `
-      <div class="week-day-name">${DAYS[d.getDay()]}</div>
-      <div class="week-day-num">${d.getDate()}</div>
-      <div class="week-day-dots">${dots}</div>
-    `;
-    strip.appendChild(div);
+// ============================================================
+// TODAY
+// ============================================================
+function renderToday() {
+  const todayStr = today.toISOString().slice(0,10);
+  const section = document.getElementById('today-section');
+  const events = getFilteredEvents().filter(e => e.date === todayStr);
+  if (events.length === 0) {
+    section.innerHTML = '<div class="today-clear">✓ Nothing on the schedule today</div>';
+    return;
   }
+  section.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'events-list';
+  events.forEach(ev => list.appendChild(buildEventCard(ev, false)));
+  section.appendChild(list);
+}
+
+// ============================================================
+// THIS WEEK (tomorrow → end of this week)
+// ============================================================
+function renderThisWeek() {
+  const todayStr = today.toISOString().slice(0,10);
+  const endOfWeek = new Date(today);
+  endOfWeek.setDate(today.getDate() + (6 - today.getDay()));
+  const endStr = endOfWeek.toISOString().slice(0,10);
+  const section = document.getElementById('thisweek-section');
+  const events = getFilteredEvents().filter(e => e.date > todayStr && e.date <= endStr);
+  if (events.length === 0) {
+    section.innerHTML = '<div style="color:var(--muted);font-size:14px;padding:4px 2px">No more events this week.</div>';
+    return;
+  }
+  section.innerHTML = '';
+  const byDate = {};
+  events.forEach(e => { if (!byDate[e.date]) byDate[e.date] = []; byDate[e.date].push(e); });
+  Object.keys(byDate).sort().forEach(dateStr => {
+    const d = parseDate(dateStr);
+    const group = document.createElement('div');
+    group.className = 'week-group';
+    const label = document.createElement('div');
+    label.className = 'week-group-label';
+    label.textContent = DAYS[d.getDay()] + ' · ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
+    group.appendChild(label);
+    const list = document.createElement('div');
+    list.className = 'events-list';
+    byDate[dateStr].forEach(ev => list.appendChild(buildEventCard(ev, false)));
+    group.appendChild(list);
+    section.appendChild(group);
+  });
 }
 
 // ============================================================
@@ -626,21 +727,27 @@ function changeMonth(dir) {
 }
 
 // ============================================================
-// EVENTS LIST
+// EVENTS LIST (shows only events beyond this week)
 // ============================================================
 function renderEventsList() {
   const list = document.getElementById('events-list');
   list.innerHTML = '';
   const filtered = getFilteredEvents();
   const todayStr = today.toISOString().slice(0,10);
-  const upcoming = filtered.filter(e => e.date >= todayStr);
+  // end of this week (Saturday)
+  const endOfWeek = new Date(today);
+  const dow = today.getDay();
+  endOfWeek.setDate(today.getDate() + (6 - dow));
+  const endStr = endOfWeek.toISOString().slice(0,10);
+
+  // Only show events beyond this week
+  const upcoming = filtered.filter(e => e.date > endStr);
 
   if (upcoming.length === 0) {
-    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div>No upcoming events${activeKid !== 'all' ? ' for ' + activeKid : ''}.</div>`;
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div>Nothing beyond this week${activeKid !== 'all' ? ' for ' + activeKid : ''}.</div>`;
     return;
   }
 
-  let lastDate = null;
   upcoming.forEach(ev => {
     const d = parseDate(ev.date);
     const color = kidColor(ev.kid);
@@ -665,7 +772,7 @@ function renderEventsList() {
         <div class="event-title"><span style="font-weight:800;color:${color}">${ev.kid}</span> — ${ev.title}</div>
         <div class="event-meta">
           <span>${eventTypeIcon(ev.type)} ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</span>
-          <span>📍 ${ev.location}</span>
+          <span>📍 ${mapLink(ev.location)}</span>
         </div>
         <div class="event-logistics">
           <div class="logistics-row">
@@ -704,7 +811,8 @@ function filterKid(kid) {
   document.querySelectorAll('.legend-item').forEach(el => {
     el.classList.toggle('active', el.getAttribute('data-kid') === kid);
   });
-  renderWeekStrip();
+  renderToday();
+  renderThisWeek();
   renderCalendar();
   renderEventsList();
 }
@@ -725,7 +833,7 @@ function openModal(ev) {
     <div class="modal-datetime">${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} · ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</div>
     <div class="modal-section">
       <div class="modal-section-title">Location</div>
-      <div style="font-size:14px">📍 ${ev.location}</div>
+      <div style="font-size:14px">📍 ${mapLink(ev.location)}</div>
     </div>
     <div class="modal-section">
       <div class="modal-section-title">Logistics</div>
@@ -750,8 +858,8 @@ async function init() {
   renderHeader();
 
   // Show loading state while fetching
-  document.getElementById('week-strip').innerHTML =
-    '<div style="color:var(--muted);font-size:13px;padding:10px 4px">Loading schedule…</div>';
+  document.getElementById('today-section').innerHTML =
+    '<div style="color:var(--muted);font-size:13px;padding:10px 4px">Loading…</div>';
   document.getElementById('events-list').innerHTML =
     '<div class="empty-state"><div class="empty-icon">⏳</div>Loading your schedule…</div>';
   renderCalendar();
@@ -759,19 +867,20 @@ async function init() {
   const result = await fetchEvents();
 
   if (result === null) {
-    document.getElementById('events-list').innerHTML =
+    document.getElementById('today-section').innerHTML =
       '<div class="empty-state"><div class="empty-icon">⚠️</div>Could not load the schedule. Check that your Google Sheet URL is correct and the sheet is published.</div>';
     return;
   }
 
   if (result.length === 0 && SHEET_CSV_URL.includes('PASTE')) {
-    document.getElementById('events-list').innerHTML =
+    document.getElementById('today-section').innerHTML =
       '<div class="empty-state"><div class="empty-icon">🔗</div>Paste your Google Sheet CSV URL into the dashboard to load events.</div>';
     return;
   }
 
   EVENTS = result;
-  renderWeekStrip();
+  renderToday();
+  renderThisWeek();
   renderCalendar();
   renderEventsList();
 }
