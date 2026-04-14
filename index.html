@@ -409,6 +409,7 @@
     <div class="header-sub" id="header-date"></div>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
+    <button onclick="toggleLang()" id="lang-btn" title="Cambiar a Español" style="background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;color:#64748B;font-weight:600">🌐 ES</button>
     <button onclick="init()" id="refresh-btn" style="background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;color:#64748B" title="Reload schedule from Google Sheet">↺ Refresh</button>
     <div class="today-badge" id="today-badge"></div>
   </div>
@@ -416,25 +417,25 @@
 
 <!-- INSTALL PROMPT (shown on mobile, dismissible) -->
 <div class="install-banner" id="install-banner">
-  <span>📱 Tap Share → <strong>Add to Home Screen</strong> for quick access</span>
+  <span id="install-banner-text">📱 Tap Share → <strong>Add to Home Screen</strong> for quick access</span>
   <button class="install-banner-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">×</button>
 </div>
 
 <div class="legend">
   <div class="legend-item active" data-kid="all" onclick="filterKid('all')">
-    <div class="legend-dot" style="background:#94A3B8"></div> Everyone
+    <div class="legend-dot" style="background:#94A3B8"></div> <span id="legend-all-text">Everyone</span>
   </div>
   <div class="legend-item" data-kid="Brittain" onclick="filterKid('Brittain')">
-    <div class="legend-dot" style="background:var(--brittain)"></div> Brittain <span style="opacity:0.6;font-weight:400;font-size:11px">age 9</span>
+    <div class="legend-dot" style="background:var(--brittain)"></div> Brittain <span id="legend-brittain-age" data-age="9" style="opacity:0.6;font-weight:400;font-size:11px">age 9</span>
   </div>
   <div class="legend-item" data-kid="Brooks" onclick="filterKid('Brooks')">
-    <div class="legend-dot" style="background:var(--brooks)"></div> Brooks <span style="opacity:0.6;font-weight:400;font-size:11px">age 7</span>
+    <div class="legend-dot" style="background:var(--brooks)"></div> Brooks <span id="legend-brooks-age" data-age="7" style="opacity:0.6;font-weight:400;font-size:11px">age 7</span>
   </div>
   <div class="legend-item" data-kid="Kelly" onclick="filterKid('Kelly')">
-    <div class="legend-dot" style="background:var(--kelly)"></div> Kelly <span style="opacity:0.6;font-weight:400;font-size:11px">age 3</span>
+    <div class="legend-dot" style="background:var(--kelly)"></div> Kelly <span id="legend-kelly-age" data-age="3" style="opacity:0.6;font-weight:400;font-size:11px">age 3</span>
   </div>
   <div class="legend-item" data-kid="Jake" onclick="filterKid('Jake')" style="color:var(--jake)">
-    <div class="legend-dot" style="background:var(--jake)"></div> Jake <span style="opacity:0.6;font-weight:400;font-size:11px">band · softball</span>
+    <div class="legend-dot" style="background:var(--jake)"></div> Jake <span id="legend-jake-sub" style="opacity:0.6;font-weight:400;font-size:11px">band · softball</span>
   </div>
 </div>
 
@@ -451,13 +452,13 @@
 
   <!-- THIS WEEK -->
   <div>
-    <div class="section-title">Rest of This Week</div>
+    <div class="section-title" id="thisweek-title">Rest of This Week</div>
     <div id="thisweek-section"></div>
   </div>
 
   <!-- CALENDAR -->
   <div>
-    <div class="section-title">Calendar</div>
+    <div class="section-title" id="calendar-title">Calendar</div>
     <div class="calendar-card">
       <div class="cal-header">
         <div class="cal-month" id="cal-month-label"></div>
@@ -472,7 +473,7 @@
 
   <!-- UPCOMING — beyond this week -->
   <div>
-    <div class="section-title">Coming Up</div>
+    <div class="section-title" id="comingup-title">Coming Up</div>
     <div class="events-list" id="events-list"></div>
   </div>
 
@@ -480,8 +481,8 @@
 
 <!-- BOTTOM NAV -->
 <div class="bottom-nav">
-  <button class="bottom-nav-btn secondary" onclick="scrollToSection('next-up-banner')">▸ Next Up</button>
-  <button class="bottom-nav-btn" onclick="scrollToSection('today-label')">⬆ Today</button>
+  <button id="next-up-btn" class="bottom-nav-btn secondary" onclick="scrollToSection('next-up-banner')">▸ Next Up</button>
+  <button id="today-btn" class="bottom-nav-btn" onclick="scrollToSection('today-label')">⬆ Today</button>
 </div>
 
 <!-- MODAL -->
@@ -590,6 +591,93 @@ let calYear = today.getFullYear();
 let calMonth = today.getMonth();
 let activeKid = 'all';
 let selectedDay = null;
+let lang = 'en';
+
+// ============================================================
+// TRANSLATIONS
+// ============================================================
+const STRINGS = {
+  en: {
+    everyone: 'Everyone',
+    agePre: 'age', agePost: '',
+    bandSoftball: 'band · softball',
+    todayLabel: d => `Today — ${d}`,
+    restOfWeek: 'Rest of This Week',
+    calendar: 'Calendar',
+    comingUp: 'Coming Up',
+    dropoff: '🚗 Drop-off',
+    pickup: '🏠 Pick-up',
+    nextUp: 'Next Up',
+    actionDropoff: '🚗 Drop-off',
+    actionPickup: '🏠 Pick-up',
+    happeningNow: 'Happening now',
+    todayDot: 'Today · ',
+    tomorrowDot: 'Tomorrow · ',
+    location: 'Location',
+    logistics: 'Logistics',
+    notes: 'Notes',
+    nothingToday: '✓ Nothing on the schedule today',
+    nothingThisWeek: 'No more events this week.',
+    nothingComingUp: (kid) => `Nothing beyond this week${kid !== 'all' ? ' for ' + kid : ''}.`,
+    loading: 'Loading…',
+    loadingSchedule: 'Loading your schedule…',
+    refresh: '↺ Refresh',
+    nextUpBtn: '▸ Next Up',
+    todayBtn: '⬆ Today',
+    installPrompt: 'Tap Share → <strong>Add to Home Screen</strong> for quick access',
+    errorLoad: 'Could not load the schedule. Check that your Google Sheet URL is correct and the sheet is published.',
+    errorPaste: 'Paste your Google Sheet CSV URL into the dashboard to load events.',
+    inTime: (h, m) => `in ${h}h${m > 0 ? ' ' + m + 'm' : ''}`,
+    inMinutes: (m) => `in ${m}m`,
+    months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+    monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    days: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+    dateFormat: (dow, mon, day, year) => `${dow}, ${mon} ${day}, ${year}`,
+  },
+  es: {
+    everyone: 'Todos',
+    agePre: '', agePost: ' años',
+    bandSoftball: 'música · softball',
+    todayLabel: d => `Hoy — ${d}`,
+    restOfWeek: 'El Resto de la Semana',
+    calendar: 'Calendario',
+    comingUp: 'Próximos Eventos',
+    dropoff: '🚗 Llevar',
+    pickup: '🏠 Recoger',
+    nextUp: 'Próximo',
+    actionDropoff: '🚗 Llevar',
+    actionPickup: '🏠 Recoger',
+    happeningNow: 'Ahora mismo',
+    todayDot: 'Hoy · ',
+    tomorrowDot: 'Mañana · ',
+    location: 'Ubicación',
+    logistics: 'Logística',
+    notes: 'Notas',
+    nothingToday: '✓ Nada en el horario hoy',
+    nothingThisWeek: 'No hay más eventos esta semana.',
+    nothingComingUp: (kid) => `Nada después de esta semana${kid !== 'all' ? ' para ' + kid : ''}.`,
+    loading: 'Cargando…',
+    loadingSchedule: 'Cargando el horario…',
+    refresh: '↺ Actualizar',
+    nextUpBtn: '▸ Próximo',
+    todayBtn: '⬆ Hoy',
+    installPrompt: 'Toca Compartir → <strong>Agregar a Inicio</strong> para acceso rápido',
+    errorLoad: 'No se pudo cargar el horario. Verifica que la URL de Google Sheets sea correcta y esté publicada.',
+    errorPaste: 'Pega la URL CSV de Google Sheets para cargar los eventos.',
+    inTime: (h, m) => `en ${h}h${m > 0 ? ' ' + m + 'm' : ''}`,
+    inMinutes: (m) => `en ${m}m`,
+    months: ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],
+    monthsShort: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+    days: ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],
+    dateFormat: (dow, mon, day, year) => `${dow}, ${day} de ${mon} de ${year}`,
+  }
+};
+
+function t(key, ...args) {
+  const s = STRINGS[lang][key];
+  return typeof s === 'function' ? s(...args) : (s ?? STRINGS.en[key]);
+}
+function L() { return STRINGS[lang]; }
 
 // ============================================================
 // HELPERS
@@ -607,7 +695,7 @@ function parseDate(str) {
 }
 
 function formatDate(d) {
-  return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${L().days[d.getDay()]}, ${L().months[d.getMonth()]} ${d.getDate()}`;
 }
 
 function eventTypeIcon(type) {
@@ -644,65 +732,121 @@ function mapLink(loc) {
 // ============================================================
 function renderNextUp() {
   const banner = document.getElementById('next-up-banner');
+  const todayStr = today.toISOString().slice(0,10);
+  const nowMins = today.getHours() * 60 + today.getMinutes();
+
   const allEvents = EVENTS
     .filter(e => activeKid === 'all' || e.kid === activeKid)
     .sort((a,b) => a.date.localeCompare(b.date) || parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
 
-  const todayStr = today.toISOString().slice(0,10);
-  const nowMins = today.getHours() * 60 + today.getMinutes();
+  // Flatten each event into timed actions: a drop-off at start, a pick-up at end.
+  // This lets us answer "what do I need to DO next?" rather than "what event is next?"
+  // e.g. if school is in progress, the next action is pick-up, not the next event.
+  const actions = [];
+  allEvents.forEach(ev => {
+    const startMins = parseTimeToMinutes(ev.time);
+    actions.push({ type: 'dropoff', ev, date: ev.date, mins: startMins, time: ev.time, person: ev.dropoff });
+    if (ev.endTime) {
+      const endMins = parseTimeToMinutes(ev.endTime);
+      actions.push({ type: 'pickup', ev, date: ev.date, mins: endMins, time: ev.endTime, person: ev.pickup });
+    }
+  });
 
-  const next = allEvents.find(e => {
-    if (e.date > todayStr) return true;
-    if (e.date === todayStr) return parseTimeToMinutes(e.time) >= nowMins - 15; // include events up to 15min started
+  // Sort by date + time
+  actions.sort((a,b) => a.date.localeCompare(b.date) || a.mins - b.mins);
+
+  // First action that hasn't passed yet (5-min grace so it doesn't vanish right at the moment)
+  const next = actions.find(a => {
+    if (a.date > todayStr) return true;
+    if (a.date === todayStr) return a.mins >= nowMins - 5;
     return false;
   });
 
   if (!next) { banner.style.display = 'none'; return; }
 
-  const color = kidColor(next.kid);
+  const { ev, type } = next;
+  const isPickup = type === 'pickup';
+  const color = kidColor(ev.kid);
   const d = parseDate(next.date);
-  const evMins = parseTimeToMinutes(next.time);
+  const actionLabel = isPickup ? t('actionPickup') : t('actionDropoff');
 
   // Build when + countdown
   let whenStr = '';
   let countdownHtml = '';
+  const diffMins = next.mins - nowMins;
   if (next.date === todayStr) {
-    const diffMins = evMins - nowMins;
     if (diffMins < 0) {
-      countdownHtml = `<span class="next-up-countdown" style="background:#FEF2F2;color:#DC2626">Happening now</span>`;
+      countdownHtml = `<span class="next-up-countdown" style="background:#FEF2F2;color:#DC2626">${t('happeningNow')}</span>`;
     } else if (diffMins < 60) {
-      countdownHtml = `<span class="next-up-countdown" style="background:#FEF9C3;color:#854D0E">in ${diffMins}m</span>`;
+      countdownHtml = `<span class="next-up-countdown" style="background:#FEF9C3;color:#854D0E">${t('inMinutes', diffMins)}</span>`;
     } else {
       const h = Math.floor(diffMins / 60), m = diffMins % 60;
-      countdownHtml = `<span class="next-up-countdown">in ${h}h${m > 0 ? ' ' + m + 'm' : ''}</span>`;
+      countdownHtml = `<span class="next-up-countdown">${t('inTime', h, m)}</span>`;
     }
-    whenStr = `Today · ${next.time}`;
+    whenStr = t('todayDot') + next.time;
   } else {
     const tom = new Date(today); tom.setDate(today.getDate() + 1);
     const tomStr = tom.toISOString().slice(0,10);
-    if (next.date === tomStr) {
-      whenStr = `Tomorrow · ${next.time}`;
-    } else {
-      whenStr = `${DAYS[d.getDay()]} ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()} · ${next.time}`;
-    }
+    whenStr = next.date === tomStr
+      ? t('tomorrowDot') + next.time
+      : `${L().days[d.getDay()]} ${L().monthsShort[d.getMonth()]} ${d.getDate()} · ${next.time}`;
   }
 
-  const locHtml  = next.location ? `<span>📍 ${mapLink(next.location)}</span>` : '';
-  const driverHtml = next.dropoff ? `<span class="next-up-driver">🚗 ${next.dropoff}</span>` : '';
+  const locHtml    = ev.location ? `<span>📍 ${mapLink(ev.location)}</span>` : '';
+  const personHtml = next.person ? `<span class="next-up-driver">${next.person}</span>` : '';
 
   banner.style.display = 'block';
   banner.style.borderLeftColor = color;
   banner.innerHTML = `
-    <div class="next-up-label">Next Up</div>
-    <div class="next-up-title" style="color:${color}">${next.kid} — ${next.title}</div>
+    <div class="next-up-label">${t('nextUp')} · ${actionLabel}</div>
+    <div class="next-up-title" style="color:${color}">${ev.kid} — ${ev.title}</div>
     <div class="next-up-meta">
       <span>${whenStr}</span>
       ${countdownHtml}
       ${locHtml}
-      ${driverHtml}
+      ${personHtml}
     </div>
   `;
-  banner.onclick = () => openModal(next);
+  banner.onclick = () => openModal(ev);
+}
+
+// ============================================================
+// LANGUAGE TOGGLE
+// ============================================================
+function toggleLang() {
+  lang = lang === 'en' ? 'es' : 'en';
+  const btn = document.getElementById('lang-btn');
+  btn.textContent = lang === 'en' ? '🌐 ES' : '🌐 EN';
+  btn.title = lang === 'en' ? 'Cambiar a Español' : 'Switch to English';
+  updateStaticText();
+  renderHeader();
+  renderNextUp();
+  renderToday();
+  renderThisWeek();
+  renderCalendar();
+  renderEventsList();
+}
+
+function updateStaticText() {
+  // Legend
+  document.getElementById('legend-all-text').textContent = t('everyone');
+  ['brittain','brooks','kelly'].forEach(k => {
+    const el = document.getElementById('legend-' + k + '-age');
+    if (el) {
+      const age = el.getAttribute('data-age');
+      el.textContent = t('agePre') + age + t('agePost');
+    }
+  });
+  document.getElementById('legend-jake-sub').textContent = t('bandSoftball');
+  // Section titles
+  document.getElementById('thisweek-title').textContent = t('restOfWeek');
+  document.getElementById('calendar-title').textContent = t('calendar');
+  document.getElementById('comingup-title').textContent = t('comingUp');
+  // Bottom nav
+  document.getElementById('next-up-btn').textContent = t('nextUpBtn');
+  document.getElementById('today-btn').textContent = t('todayBtn');
+  // Install banner
+  document.getElementById('install-banner-text').innerHTML = t('installPrompt');
 }
 
 // ============================================================
@@ -735,11 +879,13 @@ function scrollToSection(id) {
 // HEADER
 // ============================================================
 function renderHeader() {
+  const locale = lang === 'es' ? 'es-MX' : 'en-US';
   const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
-  document.getElementById('header-date').textContent = today.toLocaleDateString('en-US', opts);
-  document.getElementById('today-badge').textContent = MONTHS_SHORT[today.getMonth()] + ' ' + today.getDate();
+  document.getElementById('header-date').textContent = today.toLocaleDateString(locale, opts);
+  document.getElementById('today-badge').textContent = L().monthsShort[today.getMonth()] + ' ' + today.getDate();
   const labelOpts = { weekday:'long', month:'long', day:'numeric' };
-  document.getElementById('today-label').textContent = 'Today — ' + today.toLocaleDateString('en-US', labelOpts);
+  document.getElementById('today-label').textContent = t('todayLabel', today.toLocaleDateString(locale, labelOpts));
+  document.getElementById('refresh-btn').textContent = t('refresh');
 }
 
 // ============================================================
@@ -751,8 +897,8 @@ function buildEventCard(ev, showDate) {
   const notesHTML = ev.notes ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);font-style:italic">${ev.notes}</div>` : '';
   const logisticsHTML = (ev.dropoff || ev.pickup) ? `
     <div class="event-logistics">
-      ${ev.dropoff ? `<div class="logistics-row"><span class="logistics-label">🚗 Drop-off</span><span class="logistics-name">${ev.dropoff}</span></div>` : ''}
-      ${ev.pickup  ? `<div class="logistics-row"><span class="logistics-label">🏠 Pick-up</span><span class="logistics-name">${ev.pickup}</span></div>`  : ''}
+      ${ev.dropoff ? `<div class="logistics-row"><span class="logistics-label">${t('dropoff')}</span><span class="logistics-name">${ev.dropoff}</span></div>` : ''}
+      ${ev.pickup  ? `<div class="logistics-row"><span class="logistics-label">${t('pickup')}</span><span class="logistics-name">${ev.pickup}</span></div>`  : ''}
     </div>` : '';
   const card = document.createElement('div');
   card.className = 'event-card';
@@ -761,9 +907,9 @@ function buildEventCard(ev, showDate) {
   card.onclick = () => openModal(ev);
   card.innerHTML = `
     ${showDate ? `<div class="event-date-block">
-      <div class="event-date-month">${MONTHS_SHORT[d.getMonth()]}</div>
+      <div class="event-date-month">${L().monthsShort[d.getMonth()]}</div>
       <div class="event-date-day" style="color:${color}">${d.getDate()}</div>
-      <div class="event-date-dow">${DAYS[d.getDay()]}</div>
+      <div class="event-date-dow">${L().days[d.getDay()]}</div>
     </div>` : ''}
     <div class="event-bar" style="background:${color}"></div>
     <div class="event-body">
@@ -785,7 +931,7 @@ function renderToday() {
   const section = document.getElementById('today-section');
   const events = getFilteredEvents().filter(e => e.date === todayStr);
   if (events.length === 0) {
-    section.innerHTML = '<div class="today-clear">✓ Nothing on the schedule today</div>';
+    section.innerHTML = `<div class="today-clear">${t('nothingToday')}</div>`;
     return;
   }
   section.innerHTML = '';
@@ -806,7 +952,7 @@ function renderThisWeek() {
   const section = document.getElementById('thisweek-section');
   const events = getFilteredEvents().filter(e => e.date > todayStr && e.date <= endStr);
   if (events.length === 0) {
-    section.innerHTML = '<div style="color:var(--muted);font-size:14px;padding:4px 2px">No more events this week.</div>';
+    section.innerHTML = `<div style="color:var(--muted);font-size:14px;padding:4px 2px">${t('nothingThisWeek')}</div>`;
     return;
   }
   section.innerHTML = '';
@@ -818,7 +964,7 @@ function renderThisWeek() {
     group.className = 'week-group';
     const label = document.createElement('div');
     label.className = 'week-group-label';
-    label.textContent = DAYS[d.getDay()] + ' · ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getDate();
+    label.textContent = L().days[d.getDay()] + ' · ' + L().monthsShort[d.getMonth()] + ' ' + d.getDate();
     group.appendChild(label);
     const list = document.createElement('div');
     list.className = 'events-list';
@@ -832,12 +978,12 @@ function renderThisWeek() {
 // CALENDAR
 // ============================================================
 function renderCalendar() {
-  document.getElementById('cal-month-label').textContent = `${MONTHS[calMonth]} ${calYear}`;
+  document.getElementById('cal-month-label').textContent = `${L().months[calMonth]} ${calYear}`;
   const grid = document.getElementById('cal-grid');
   grid.innerHTML = '';
 
   // Day of week headers
-  DAYS.forEach(d => {
+  L().days.forEach(d => {
     const el = document.createElement('div');
     el.className = 'cal-dow';
     el.textContent = d;
@@ -928,7 +1074,7 @@ function renderEventsList() {
   const upcoming = filtered.filter(e => e.date > endStr);
 
   if (upcoming.length === 0) {
-    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div>Nothing beyond this week${activeKid !== 'all' ? ' for ' + activeKid : ''}.</div>`;
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div>${t('nothingComingUp', activeKid)}</div>`;
     return;
   }
 
@@ -947,9 +1093,9 @@ function renderEventsList() {
 
     card.innerHTML = `
       <div class="event-date-block">
-        <div class="event-date-month">${MONTHS_SHORT[d.getMonth()]}</div>
+        <div class="event-date-month">${L().monthsShort[d.getMonth()]}</div>
         <div class="event-date-day" style="color:${color}">${d.getDate()}</div>
-        <div class="event-date-dow">${DAYS[d.getDay()]}</div>
+        <div class="event-date-dow">${L().days[d.getDay()]}</div>
       </div>
       <div class="event-bar" style="background:${color}"></div>
       <div class="event-body">
@@ -960,11 +1106,11 @@ function renderEventsList() {
         </div>
         <div class="event-logistics">
           <div class="logistics-row">
-            <span class="logistics-label">🚗 Drop-off</span>
+            <span class="logistics-label">${t('dropoff')}</span>
             <span class="logistics-name">${ev.dropoff}</span>
           </div>
           <div class="logistics-row">
-            <span class="logistics-label">🏠 Pick-up</span>
+            <span class="logistics-label">${t('pickup')}</span>
             <span class="logistics-name">${ev.pickup}</span>
           </div>
         </div>
@@ -1015,17 +1161,17 @@ function openModal(ev) {
       ${ev.kid}
     </div>
     <div class="modal-title">${ev.kid} — ${ev.title}</div>
-    <div class="modal-datetime">${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} · ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</div>
+    <div class="modal-datetime">${L().days[d.getDay()]}, ${L().months[d.getMonth()]} ${d.getDate()} · ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</div>
     <div class="modal-section">
-      <div class="modal-section-title">Location</div>
+      <div class="modal-section-title">${t('location')}</div>
       <div style="font-size:14px">📍 ${mapLink(ev.location)}</div>
     </div>
     <div class="modal-section">
-      <div class="modal-section-title">Logistics</div>
-      <div class="modal-row"><span class="modal-row-label">🚗 Drop-off</span><span class="modal-row-val">${ev.dropoff}</span></div>
-      <div class="modal-row"><span class="modal-row-label">🏠 Pick-up</span><span class="modal-row-val">${ev.pickup}</span></div>
+      <div class="modal-section-title">${t('logistics')}</div>
+      <div class="modal-row"><span class="modal-row-label">${t('dropoff')}</span><span class="modal-row-val">${ev.dropoff}</span></div>
+      <div class="modal-row"><span class="modal-row-label">${t('pickup')}</span><span class="modal-row-val">${ev.pickup}</span></div>
     </div>
-    ${ev.notes ? `<div class="modal-section"><div class="modal-section-title">Notes</div><div style="font-size:14px;color:var(--muted)">${ev.notes}</div></div>` : ''}
+    ${ev.notes ? `<div class="modal-section"><div class="modal-section-title">${t('notes')}</div><div style="font-size:14px;color:var(--muted)">${ev.notes}</div></div>` : ''}
   `;
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -1044,22 +1190,22 @@ async function init() {
 
   // Show loading state while fetching
   document.getElementById('today-section').innerHTML =
-    '<div style="color:var(--muted);font-size:13px;padding:10px 4px">Loading…</div>';
+    `<div style="color:var(--muted);font-size:13px;padding:10px 4px">${t('loading')}</div>`;
   document.getElementById('events-list').innerHTML =
-    '<div class="empty-state"><div class="empty-icon">⏳</div>Loading your schedule…</div>';
+    `<div class="empty-state"><div class="empty-icon">⏳</div>${t('loadingSchedule')}</div>`;
   renderCalendar();
 
   const result = await fetchEvents();
 
   if (result === null) {
     document.getElementById('today-section').innerHTML =
-      '<div class="empty-state"><div class="empty-icon">⚠️</div>Could not load the schedule. Check that your Google Sheet URL is correct and the sheet is published.</div>';
+      `<div class="empty-state"><div class="empty-icon">⚠️</div>${t('errorLoad')}</div>`;
     return;
   }
 
   if (result.length === 0 && SHEET_CSV_URL.includes('PASTE')) {
     document.getElementById('today-section').innerHTML =
-      '<div class="empty-state"><div class="empty-icon">🔗</div>Paste your Google Sheet CSV URL into the dashboard to load events.</div>';
+      `<div class="empty-state"><div class="empty-icon">🔗</div>${t('errorPaste')}</div>`;
     return;
   }
 
