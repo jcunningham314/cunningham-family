@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cunningham Family Schedule</title>
+<style>
+  :root {
+    --brittain: #3B82F6;
+    --brittain-light: #EFF6FF;
+    --brooks: #10B981;
+    --brooks-light: #ECFDF5;
+    --kelly: #F59E0B;
+    --kelly-light: #FFFBEB;
+    --jake: #6366F1;
+    --jake-light: #EEF2FF;
+    --bg: #F8FAFC;
+    --card: #FFFFFF;
+    --border: #E2E8F0;
+    --text: #1E293B;
+    --muted: #64748B;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-title { font-size: 20px; font-weight: 700; color: var(--text); }
+  .header-sub { font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .today-badge {
+    background: var(--text);
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* KID LEGEND */
+  .legend {
+    display: flex;
+    gap: 12px;
+    padding: 12px 20px;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .legend-item.active { border-color: currentColor; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-item[data-kid="all"] { color: var(--muted); }
+  .legend-item[data-kid="all"].active { border-color: var(--muted); }
+  .legend-item[data-kid="Brittain"] { color: var(--brittain); }
+  .legend-item[data-kid="Brooks"] { color: var(--brooks); }
+  .legend-item[data-kid="Kelly"] { color: var(--kelly); }
+
+  /* MAIN LAYOUT */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* SECTION HEADERS */
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* THIS WEEK STRIP */
+  .week-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .week-day {
+    min-width: 72px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .week-day:hover { border-color: #94A3B8; }
+  .week-day.today { background: var(--text); color: white; border-color: var(--text); }
+  .week-day.selected { border-color: #3B82F6; box-shadow: 0 0 0 2px #BFDBFE; }
+  .week-day-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+  .week-day-num { font-size: 22px; font-weight: 700; margin: 4px 0; }
+  .week-day-dots { display: flex; gap: 3px; justify-content: center; min-height: 10px; }
+  .week-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .week-day.today .week-dot { opacity: 0.9; }
+
+  /* UPCOMING EVENTS */
+  .events-list { display: flex; flex-direction: column; gap: 10px; }
+  .event-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    transition: box-shadow 0.15s;
+    cursor: pointer;
+  }
+  .event-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .event-card.hidden { display: none; }
+
+  .event-date-block {
+    min-width: 48px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .event-date-month { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .event-date-day { font-size: 26px; font-weight: 800; line-height: 1; }
+  .event-date-dow { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .event-bar { width: 3px; border-radius: 3px; align-self: stretch; min-height: 40px; flex-shrink: 0; }
+
+  .event-body { flex: 1; min-width: 0; }
+  .event-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .event-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+  .event-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .event-logistics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .logistics-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .logistics-label { color: var(--muted); min-width: 60px; }
+  .logistics-name {
+    font-weight: 600;
+    background: #F1F5F9;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+  }
+
+  /* CALENDAR */
+  .calendar-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cal-month { font-size: 16px; font-weight: 700; }
+  .cal-nav { display: flex; gap: 4px; }
+  .cal-btn {
+    width: 30px; height: 30px;
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s;
+  }
+  .cal-btn:hover { background: var(--bg); }
+
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .cal-dow {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cal-cell {
+    min-height: 70px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 4px;
+    cursor: pointer;
+    transition: background 0.1s;
+    position: relative;
+  }
+  .cal-cell:nth-child(7n) { border-right: none; }
+  .cal-cell:hover { background: var(--bg); }
+  .cal-cell.other-month .cal-cell-num { color: #CBD5E1; }
+  .cal-cell.today .cal-cell-num {
+    background: var(--text);
+    color: white;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cal-cell-num { font-size: 13px; font-weight: 600; margin-bottom: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .cal-events { display: flex; flex-direction: column; gap: 2px; }
+  .cal-event-pill {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .cal-more { font-size: 10px; color: var(--muted); padding-left: 4px; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+  .empty-icon { font-size: 36px; margin-bottom: 8px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .main { padding: 12px; gap: 16px; }
+    .cal-cell { min-height: 52px; }
+    .cal-event-pill { display: none; }
+    .cal-cell-num { font-size: 12px; }
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 16px;
+    max-width: 420px;
+    width: 100%;
+    padding: 24px;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    background: #F1F5F9; border: none; border-radius: 50%;
+    width: 30px; height: 30px; cursor: pointer; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-kid-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 700; margin-bottom: 12px;
+  }
+  .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .modal-datetime { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+  .modal-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .modal-section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 8px; }
+  .modal-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 6px; }
+  .modal-row-label { color: var(--muted); }
+  .modal-row-val { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">🏠 Cunningham Family</div>
+    <div class="header-sub" id="header-date"></div>
+  </div>
+  <div class="today-badge" id="today-badge"></div>
+</div>
+
+<div class="legend">
+  <div class="legend-item active" data-kid="all" onclick="filterKid('all')">
+    <div class="legend-dot" style="background:#94A3B8"></div> Everyone
+  </div>
+  <div class="legend-item" data-kid="Brittain" onclick="filterKid('Brittain')">
+    <div class="legend-dot" style="background:var(--brittain)"></div> Brittain <span style="opacity:0.6;font-weight:400;font-size:11px">age 9</span>
+  </div>
+  <div class="legend-item" data-kid="Brooks" onclick="filterKid('Brooks')">
+    <div class="legend-dot" style="background:var(--brooks)"></div> Brooks <span style="opacity:0.6;font-weight:400;font-size:11px">age 7</span>
+  </div>
+  <div class="legend-item" data-kid="Kelly" onclick="filterKid('Kelly')">
+    <div class="legend-dot" style="background:var(--kelly)"></div> Kelly <span style="opacity:0.6;font-weight:400;font-size:11px">age 3</span>
+  </div>
+  <div class="legend-item" data-kid="Jake" onclick="filterKid('Jake')" style="color:var(--jake)">
+    <div class="legend-dot" style="background:var(--jake)"></div> Jake <span style="opacity:0.6;font-weight:400;font-size:11px">band · softball</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- THIS WEEK -->
+  <div>
+    <div class="section-title">This Week</div>
+    <div class="week-strip" id="week-strip"></div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div>
+    <div class="section-title">Calendar</div>
+    <div class="calendar-card">
+      <div class="cal-header">
+        <div class="cal-month" id="cal-month-label"></div>
+        <div class="cal-nav">
+          <button class="cal-btn" onclick="changeMonth(-1)">‹</button>
+          <button class="cal-btn" onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+
+  <!-- UPCOMING EVENTS -->
+  <div>
+    <div class="section-title">Upcoming Events</div>
+    <div class="events-list" id="events-list"></div>
+  </div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal-content">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG — paste your published Google Sheet CSV URL below
+// ============================================================
+const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTF06xEpeGK_6P36HQr2JwABpExN9tXnZr-pf2wL3bVZyFVYob0aQY-sYlIxMkO9PvL_uiS-7pTRbwb/pub?gid=592177003&single=true&output=csv';
+
+// ============================================================
+// FAMILY DATA (colors & people — edit here if needed)
+// ============================================================
+const KIDS = {
+  Brittain: { color: '#3B82F6', light: '#EFF6FF', age: 9 },
+  Brooks:   { color: '#10B981', light: '#ECFDF5', age: 7 },
+  Kelly:    { color: '#F59E0B', light: '#FFFBEB', age: 3 },
+  Jake:     { color: '#6366F1', light: '#EEF2FF' },
+};
+
+const PEOPLE = ['Jake', 'Adele', 'Perla', 'Marlene'];
+
+// ============================================================
+// LIVE DATA — loaded from Google Sheets on page load
+// ============================================================
+let EVENTS = [];
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current); current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = parseCSVLine(lines[0]).map(h => h.trim());
+  return lines.slice(1)
+    .filter(l => l.trim())
+    .map(line => {
+      const vals = parseCSVLine(line);
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = (vals[i] || '').trim());
+      return obj;
+    })
+    .filter(e => e.kid && e.date);
+}
+
+async function fetchEvents() {
+  if (!SHEET_CSV_URL || SHEET_CSV_URL.includes('PASTE')) return [];
+
+  // Try direct fetch first; Google Sheets sometimes blocks cross-origin
+  // requests from browsers so we fall back to a CORS proxy if needed.
+  async function tryFetch(url) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const text = await resp.text();
+    // Reject HTML error pages (sheet not published / wrong URL)
+    if (text.trim().startsWith('<')) throw new Error('Got HTML instead of CSV');
+    return text;
+  }
+
+  try {
+    const text = await tryFetch(SHEET_CSV_URL);
+    return parseCSV(text);
+  } catch(e) {
+    // Fall back to CORS proxy
+    try {
+      const proxy = 'https://corsproxy.io/?' + encodeURIComponent(SHEET_CSV_URL);
+      const text = await tryFetch(proxy);
+      return parseCSV(text);
+    } catch(err) {
+      console.error('Could not load sheet:', err);
+      return null;
+    }
+  }
+}
+
+
+// ============================================================
+// APP STATE
+// ============================================================
+const today = new Date();
+let calYear = today.getFullYear();
+let calMonth = today.getMonth();
+let activeKid = 'all';
+let selectedDay = null;
+
+// ============================================================
+// HELPERS
+// ============================================================
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function kidColor(kid) { return KIDS[kid]?.color || '#94A3B8'; }
+function kidLight(kid) { return KIDS[kid]?.light || '#F1F5F9'; }
+
+function parseDate(str) {
+  const [y,m,d] = str.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+
+function formatDate(d) {
+  return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+function eventTypeIcon(type) {
+  return { sports: '⚽', medical: '🏥', school: '📚', social: '🎉' }[type] || '📅';
+}
+
+function getFilteredEvents() {
+  return EVENTS.filter(e => activeKid === 'all' || e.kid === activeKid)
+    .sort((a,b) => a.date.localeCompare(b.date));
+}
+
+// ============================================================
+// HEADER
+// ============================================================
+function renderHeader() {
+  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('header-date').textContent = today.toLocaleDateString('en-US', opts);
+  document.getElementById('today-badge').textContent = MONTHS_SHORT[today.getMonth()] + ' ' + today.getDate();
+}
+
+// ============================================================
+// WEEK STRIP
+// ============================================================
+function renderWeekStrip() {
+  const strip = document.getElementById('week-strip');
+  strip.innerHTML = '';
+  const start = new Date(today);
+  start.setDate(today.getDate() - today.getDay()); // Sunday of this week
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const dateStr = d.toISOString().slice(0,10);
+    const isToday = dateStr === today.toISOString().slice(0,10);
+
+    const dayEvents = EVENTS.filter(e => e.date === dateStr && (activeKid === 'all' || e.kid === activeKid));
+
+    const dots = [...new Set(dayEvents.map(e => e.kid))].map(kid =>
+      `<div class="week-dot" style="background:${kidColor(kid)}"></div>`
+    ).join('');
+
+    const div = document.createElement('div');
+    div.className = 'week-day' + (isToday ? ' today' : '');
+    div.innerHTML = `
+      <div class="week-day-name">${DAYS[d.getDay()]}</div>
+      <div class="week-day-num">${d.getDate()}</div>
+      <div class="week-day-dots">${dots}</div>
+    `;
+    strip.appendChild(div);
+  }
+}
+
+// ============================================================
+// CALENDAR
+// ============================================================
+function renderCalendar() {
+  document.getElementById('cal-month-label').textContent = `${MONTHS[calMonth]} ${calYear}`;
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  // Day of week headers
+  DAYS.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-dow';
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const daysInPrev = new Date(calYear, calMonth, 0).getDate();
+
+  const todayStr = today.toISOString().slice(0,10);
+
+  // Fill cells
+  let cells = [];
+  for (let i = firstDay - 1; i >= 0; i--) {
+    cells.push({ day: daysInPrev - i, month: calMonth - 1, year: calMonth === 0 ? calYear - 1 : calYear, other: true });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push({ day: d, month: calMonth, year: calYear, other: false });
+  }
+  while (cells.length % 7 !== 0) {
+    const idx = cells.length - daysInMonth - firstDay + 1;
+    cells.push({ day: idx, month: calMonth + 1, year: calMonth === 11 ? calYear + 1 : calYear, other: true });
+  }
+
+  cells.forEach(cell => {
+    const m = cell.month < 0 ? 11 : cell.month > 11 ? 0 : cell.month;
+    const y = cell.month < 0 ? cell.year : cell.month > 11 ? cell.year : cell.year;
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(cell.day).padStart(2,'0')}`;
+    const isToday = dateStr === todayStr;
+    const dayEvents = EVENTS.filter(e => e.date === dateStr && (activeKid === 'all' || e.kid === activeKid));
+
+    const el = document.createElement('div');
+    el.className = 'cal-cell' + (cell.other ? ' other-month' : '') + (isToday ? ' today' : '');
+    el.onclick = () => scrollToDate(dateStr);
+
+    const numEl = document.createElement('div');
+    numEl.className = 'cal-cell-num';
+    numEl.textContent = cell.day;
+    el.appendChild(numEl);
+
+    if (dayEvents.length > 0) {
+      const evContainer = document.createElement('div');
+      evContainer.className = 'cal-events';
+      const show = dayEvents.slice(0, 2);
+      show.forEach(ev => {
+        const pill = document.createElement('div');
+        pill.className = 'cal-event-pill';
+        pill.style.background = kidLight(ev.kid);
+        pill.style.color = kidColor(ev.kid);
+        pill.textContent = ev.kid + ': ' + ev.title;
+        evContainer.appendChild(pill);
+      });
+      if (dayEvents.length > 2) {
+        const more = document.createElement('div');
+        more.className = 'cal-more';
+        more.textContent = `+${dayEvents.length - 2} more`;
+        evContainer.appendChild(more);
+      }
+      el.appendChild(evContainer);
+    }
+    grid.appendChild(el);
+  });
+}
+
+function changeMonth(dir) {
+  calMonth += dir;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+
+// ============================================================
+// EVENTS LIST
+// ============================================================
+function renderEventsList() {
+  const list = document.getElementById('events-list');
+  list.innerHTML = '';
+  const filtered = getFilteredEvents();
+  const todayStr = today.toISOString().slice(0,10);
+  const upcoming = filtered.filter(e => e.date >= todayStr);
+
+  if (upcoming.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div>No upcoming events${activeKid !== 'all' ? ' for ' + activeKid : ''}.</div>`;
+    return;
+  }
+
+  let lastDate = null;
+  upcoming.forEach(ev => {
+    const d = parseDate(ev.date);
+    const color = kidColor(ev.kid);
+    const light = kidLight(ev.kid);
+
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    card.setAttribute('data-kid', ev.kid);
+    card.setAttribute('data-date', ev.date);
+    card.onclick = () => openModal(ev);
+
+    const notesHTML = ev.notes ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);font-style:italic">${ev.notes}</div>` : '';
+
+    card.innerHTML = `
+      <div class="event-date-block">
+        <div class="event-date-month">${MONTHS_SHORT[d.getMonth()]}</div>
+        <div class="event-date-day" style="color:${color}">${d.getDate()}</div>
+        <div class="event-date-dow">${DAYS[d.getDay()]}</div>
+      </div>
+      <div class="event-bar" style="background:${color}"></div>
+      <div class="event-body">
+        <div class="event-title"><span style="font-weight:800;color:${color}">${ev.kid}</span> — ${ev.title}</div>
+        <div class="event-meta">
+          <span>${eventTypeIcon(ev.type)} ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</span>
+          <span>📍 ${ev.location}</span>
+        </div>
+        <div class="event-logistics">
+          <div class="logistics-row">
+            <span class="logistics-label">🚗 Drop-off</span>
+            <span class="logistics-name">${ev.dropoff}</span>
+          </div>
+          <div class="logistics-row">
+            <span class="logistics-label">🏠 Pick-up</span>
+            <span class="logistics-name">${ev.pickup}</span>
+          </div>
+        </div>
+        ${notesHTML}
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+// ============================================================
+// SCROLL TO DATE
+// ============================================================
+function scrollToDate(dateStr) {
+  const card = document.querySelector(`[data-date="${dateStr}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.style.boxShadow = '0 0 0 3px #3B82F6';
+    setTimeout(() => card.style.boxShadow = '', 1500);
+  }
+}
+
+// ============================================================
+// FILTER
+// ============================================================
+function filterKid(kid) {
+  activeKid = kid;
+  document.querySelectorAll('.legend-item').forEach(el => {
+    el.classList.toggle('active', el.getAttribute('data-kid') === kid);
+  });
+  renderWeekStrip();
+  renderCalendar();
+  renderEventsList();
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+function openModal(ev) {
+  const d = parseDate(ev.date);
+  const color = kidColor(ev.kid);
+  const light = kidLight(ev.kid);
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-kid-badge" style="background:${light};color:${color}">
+      <div style="width:8px;height:8px;border-radius:50%;background:${color}"></div>
+      ${ev.kid}
+    </div>
+    <div class="modal-title">${ev.kid} — ${ev.title}</div>
+    <div class="modal-datetime">${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} · ${ev.time}${ev.endTime ? ' – ' + ev.endTime : ''}</div>
+    <div class="modal-section">
+      <div class="modal-section-title">Location</div>
+      <div style="font-size:14px">📍 ${ev.location}</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Logistics</div>
+      <div class="modal-row"><span class="modal-row-label">🚗 Drop-off</span><span class="modal-row-val">${ev.dropoff}</span></div>
+      <div class="modal-row"><span class="modal-row-label">🏠 Pick-up</span><span class="modal-row-val">${ev.pickup}</span></div>
+    </div>
+    ${ev.notes ? `<div class="modal-section"><div class="modal-section-title">Notes</div><div style="font-size:14px;color:var(--muted)">${ev.notes}</div></div>` : ''}
+  `;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  renderHeader();
+
+  // Show loading state while fetching
+  document.getElementById('week-strip').innerHTML =
+    '<div style="color:var(--muted);font-size:13px;padding:10px 4px">Loading schedule…</div>';
+  document.getElementById('events-list').innerHTML =
+    '<div class="empty-state"><div class="empty-icon">⏳</div>Loading your schedule…</div>';
+  renderCalendar();
+
+  const result = await fetchEvents();
+
+  if (result === null) {
+    document.getElementById('events-list').innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⚠️</div>Could not load the schedule. Check that your Google Sheet URL is correct and the sheet is published.</div>';
+    return;
+  }
+
+  if (result.length === 0 && SHEET_CSV_URL.includes('PASTE')) {
+    document.getElementById('events-list').innerHTML =
+      '<div class="empty-state"><div class="empty-icon">🔗</div>Paste your Google Sheet CSV URL into the dashboard to load events.</div>';
+    return;
+  }
+
+  EVENTS = result;
+  renderWeekStrip();
+  renderCalendar();
+  renderEventsList();
+}
+
+init();
+</script>
+</body>
+</html>
