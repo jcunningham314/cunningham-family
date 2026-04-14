@@ -312,7 +312,10 @@
     <div class="header-title">🏠 Cunningham Family</div>
     <div class="header-sub" id="header-date"></div>
   </div>
-  <div class="today-badge" id="today-badge"></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button onclick="init()" id="refresh-btn" style="background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;color:#64748B" title="Reload schedule from Google Sheet">↺ Refresh</button>
+    <div class="today-badge" id="today-badge"></div>
+  </div>
 </div>
 
 <div class="legend">
@@ -431,10 +434,13 @@ function parseCSV(text) {
 async function fetchEvents() {
   if (!SHEET_CSV_URL || SHEET_CSV_URL.includes('PASTE')) return [];
 
+  // Cache-bust so browsers and Google's CDN don't serve stale CSV
+  const bust = (url) => url + (url.includes('?') ? '&' : '?') + '_cb=' + Date.now();
+
   // Try direct fetch first; Google Sheets sometimes blocks cross-origin
   // requests from browsers so we fall back to a CORS proxy if needed.
   async function tryFetch(url) {
-    const resp = await fetch(url);
+    const resp = await fetch(bust(url), { cache: 'no-store' });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const text = await resp.text();
     // Reject HTML error pages (sheet not published / wrong URL)
