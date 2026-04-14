@@ -288,12 +288,78 @@
   .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
   .empty-icon { font-size: 36px; margin-bottom: 8px; }
 
+  /* NEXT UP BANNER */
+  .next-up-banner {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    border-left: 4px solid #94A3B8;
+    padding: 12px 20px;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: none;
+  }
+  .next-up-banner:hover { background: #FAFBFC; }
+  .next-up-label {
+    font-size: 10px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted); margin-bottom: 4px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .next-up-label::before { content: '▸'; }
+  .next-up-title { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+  .next-up-meta {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    font-size: 12px; color: var(--muted); align-items: center;
+  }
+  .next-up-countdown {
+    display: inline-flex; align-items: center;
+    background: #F1F5F9; border-radius: 20px;
+    padding: 2px 8px; font-size: 11px; font-weight: 700; color: var(--text);
+  }
+  .next-up-driver { font-weight: 600; color: var(--text); }
+
+  /* INSTALL BANNER */
+  .install-banner {
+    background: #EFF6FF; border-bottom: 1px solid #BFDBFE;
+    padding: 10px 20px;
+    align-items: center; justify-content: space-between;
+    font-size: 13px; color: #1E40AF; display: none;
+  }
+  .install-banner-dismiss {
+    background: none; border: none; cursor: pointer;
+    font-size: 20px; color: #93C5FD; padding: 0 0 0 12px; line-height: 1; flex-shrink: 0;
+  }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: white; border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    display: flex; justify-content: center; gap: 10px; z-index: 90;
+  }
+  .bottom-nav-btn {
+    flex: 1; max-width: 200px;
+    background: var(--text); color: white; border: none;
+    border-radius: 10px; padding: 11px 16px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .bottom-nav-btn:hover { opacity: 0.85; }
+  .bottom-nav-btn.secondary { background: #F1F5F9; color: var(--text); }
+
   /* RESPONSIVE */
   @media (max-width: 600px) {
-    .main { padding: 12px; gap: 16px; }
+    .main { padding: 12px; gap: 16px; padding-bottom: 80px; }
     .cal-cell { min-height: 52px; }
     .cal-event-pill { display: none; }
     .cal-cell-num { font-size: 12px; }
+    .event-card { padding: 16px 14px; }
+    .bottom-nav { padding: 8px 16px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  }
+
+  /* desktop: give space for bottom nav */
+  @media (min-width: 601px) {
+    body { padding-bottom: 68px; }
   }
 
   /* MODAL */
@@ -348,6 +414,12 @@
   </div>
 </div>
 
+<!-- INSTALL PROMPT (shown on mobile, dismissible) -->
+<div class="install-banner" id="install-banner">
+  <span>📱 Tap Share → <strong>Add to Home Screen</strong> for quick access</span>
+  <button class="install-banner-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">×</button>
+</div>
+
 <div class="legend">
   <div class="legend-item active" data-kid="all" onclick="filterKid('all')">
     <div class="legend-dot" style="background:#94A3B8"></div> Everyone
@@ -365,6 +437,9 @@
     <div class="legend-dot" style="background:var(--jake)"></div> Jake <span style="opacity:0.6;font-weight:400;font-size:11px">band · softball</span>
   </div>
 </div>
+
+<!-- NEXT UP BANNER -->
+<div class="next-up-banner" id="next-up-banner"></div>
 
 <div class="main">
 
@@ -401,6 +476,12 @@
     <div class="events-list" id="events-list"></div>
   </div>
 
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="bottom-nav-btn secondary" onclick="scrollToSection('next-up-banner')">▸ Next Up</button>
+  <button class="bottom-nav-btn" onclick="scrollToSection('today-label')">⬆ Today</button>
 </div>
 
 <!-- MODAL -->
@@ -533,9 +614,20 @@ function eventTypeIcon(type) {
   return { sports: '⚽', medical: '🏥', school: '📚', social: '🎉' }[type] || '📅';
 }
 
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return 0;
+  const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!match) return 0;
+  let [, h, m, ampm] = match;
+  h = parseInt(h); m = parseInt(m);
+  if (ampm.toUpperCase() === 'PM' && h !== 12) h += 12;
+  if (ampm.toUpperCase() === 'AM' && h === 12) h = 0;
+  return h * 60 + m;
+}
+
 function getFilteredEvents() {
   return EVENTS.filter(e => activeKid === 'all' || e.kid === activeKid)
-    .sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    .sort((a,b) => a.date.localeCompare(b.date) || parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
 }
 
 // ============================================================
@@ -545,6 +637,98 @@ function mapLink(loc) {
   if (!loc || loc === 'TBD' || loc === '') return loc || '—';
   const url = 'https://maps.google.com/?q=' + encodeURIComponent(loc);
   return `<a href="${url}" target="_blank" rel="noopener" class="map-link">${loc}</a>`;
+}
+
+// ============================================================
+// NEXT UP BANNER
+// ============================================================
+function renderNextUp() {
+  const banner = document.getElementById('next-up-banner');
+  const allEvents = EVENTS
+    .filter(e => activeKid === 'all' || e.kid === activeKid)
+    .sort((a,b) => a.date.localeCompare(b.date) || parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+
+  const todayStr = today.toISOString().slice(0,10);
+  const nowMins = today.getHours() * 60 + today.getMinutes();
+
+  const next = allEvents.find(e => {
+    if (e.date > todayStr) return true;
+    if (e.date === todayStr) return parseTimeToMinutes(e.time) >= nowMins - 15; // include events up to 15min started
+    return false;
+  });
+
+  if (!next) { banner.style.display = 'none'; return; }
+
+  const color = kidColor(next.kid);
+  const d = parseDate(next.date);
+  const evMins = parseTimeToMinutes(next.time);
+
+  // Build when + countdown
+  let whenStr = '';
+  let countdownHtml = '';
+  if (next.date === todayStr) {
+    const diffMins = evMins - nowMins;
+    if (diffMins < 0) {
+      countdownHtml = `<span class="next-up-countdown" style="background:#FEF2F2;color:#DC2626">Happening now</span>`;
+    } else if (diffMins < 60) {
+      countdownHtml = `<span class="next-up-countdown" style="background:#FEF9C3;color:#854D0E">in ${diffMins}m</span>`;
+    } else {
+      const h = Math.floor(diffMins / 60), m = diffMins % 60;
+      countdownHtml = `<span class="next-up-countdown">in ${h}h${m > 0 ? ' ' + m + 'm' : ''}</span>`;
+    }
+    whenStr = `Today · ${next.time}`;
+  } else {
+    const tom = new Date(today); tom.setDate(today.getDate() + 1);
+    const tomStr = tom.toISOString().slice(0,10);
+    if (next.date === tomStr) {
+      whenStr = `Tomorrow · ${next.time}`;
+    } else {
+      whenStr = `${DAYS[d.getDay()]} ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()} · ${next.time}`;
+    }
+  }
+
+  const locHtml  = next.location ? `<span>📍 ${mapLink(next.location)}</span>` : '';
+  const driverHtml = next.dropoff ? `<span class="next-up-driver">🚗 ${next.dropoff}</span>` : '';
+
+  banner.style.display = 'block';
+  banner.style.borderLeftColor = color;
+  banner.innerHTML = `
+    <div class="next-up-label">Next Up</div>
+    <div class="next-up-title" style="color:${color}">${next.kid} — ${next.title}</div>
+    <div class="next-up-meta">
+      <span>${whenStr}</span>
+      ${countdownHtml}
+      ${locHtml}
+      ${driverHtml}
+    </div>
+  `;
+  banner.onclick = () => openModal(next);
+}
+
+// ============================================================
+// INSTALL BANNER
+// ============================================================
+function showInstallBannerIfNeeded() {
+  const isStandalone = window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+  const dismissed = sessionStorage.getItem('install-dismissed');
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  if (isMobile && !isStandalone && !dismissed) {
+    document.getElementById('install-banner').style.display = 'flex';
+  }
+}
+
+function dismissInstallBanner() {
+  document.getElementById('install-banner').style.display = 'none';
+  sessionStorage.setItem('install-dismissed', '1');
+}
+
+// ============================================================
+// SCROLL HELPER
+// ============================================================
+function scrollToSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ============================================================
@@ -811,6 +995,7 @@ function filterKid(kid) {
   document.querySelectorAll('.legend-item').forEach(el => {
     el.classList.toggle('active', el.getAttribute('data-kid') === kid);
   });
+  renderNextUp();
   renderToday();
   renderThisWeek();
   renderCalendar();
@@ -879,12 +1064,14 @@ async function init() {
   }
 
   EVENTS = result;
+  renderNextUp();
   renderToday();
   renderThisWeek();
   renderCalendar();
   renderEventsList();
 }
 
+showInstallBannerIfNeeded();
 init();
 </script>
 </body>
